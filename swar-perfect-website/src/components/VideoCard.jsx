@@ -12,6 +12,8 @@ const VideoCard = (props) => {
                     <img
                         src={props.url}
                         alt={props.title}
+                        loading="lazy"
+                        onError={(e) => { e.currentTarget.src = "https://placehold.co/480x270/1e293b/475569?text=No+Thumbnail"; }}
                         className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
                     />
                 </div>
@@ -26,8 +28,13 @@ const VideoCard = (props) => {
                         {props.description ? props.description : "No description available."}
                     </p>
                 </div>
-                <div className="grid gap-3 sm:grid-cols-2">
-                    <Textbox title="Published" value={props.date_published} />
+                <div>
+                    <Textbox
+                        title="Published"
+                        value={props.date_published
+                            ? new Date(props.date_published).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })
+                            : "Unknown"}
+                    />
                 </div>
             </div>
         </article>

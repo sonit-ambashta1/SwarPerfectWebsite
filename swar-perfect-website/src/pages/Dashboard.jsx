@@ -1,34 +1,38 @@
 import { useState, useEffect } from "react"
-import SearchBar from "../components/SearchBar"
 import VideoCard from "../components/VideoCard";
 
 const Dashboard = () => {
-    // initially hardcoded data
     const [videos, setVideos] = useState([]);
+    const [loading, setLoading] = useState(true);
+    const [error, setError] = useState(null);
 
     async function fetchVideos(){
-        const link = `${import.meta.env.VITE_CLOUDFRONT_DISTRIBUTION_LINK}/filtered_videos.json` || "/filtered_videos.json";
+        try {
+            const baseUrl = import.meta.env.VITE_CLOUDFRONT_DISTRIBUTION_LINK;
+            const link = baseUrl ? `${baseUrl}/filtered_videos.json` : "/filtered_videos.json";
 
-        let video_list = await fetch(link).then((response) => {
+            const response = await fetch(link);
             if (!response.ok) {
-                throw new Error("Network response was not ok");
+                throw new Error(`Failed to load videos (${response.status})`);
             }
-            return response.json();
-        })
-        console.log(video_list);
+            const video_list = await response.json();
 
-        const normalizedVideos = video_list.map((video) => ({
-            id: video.video_id ?? video.id,
-            url: video.thumbnail_url ?? video.url,
-            title: video.title,
-            description: video.description,
-            date_published: video.publish_date ?? video.date_published,
-        }))
+            const normalizedVideos = video_list.map((video) => ({
+                id: video.video_id ?? video.id,
+                url: video.thumbnail_url ?? video.url,
+                title: video.title,
+                description: video.description,
+                date_published: video.publish_date ?? video.date_published,
+            }));
 
-        console.log(normalizedVideos);
-        setVideos(normalizedVideos);
+            setVideos(normalizedVideos);
+        } catch (err) {
+            setError(err.message);
+        } finally {
+            setLoading(false);
+        }
     }
-    
+
     useEffect(() => {
         fetchVideos();
     }, []);
@@ -39,7 +43,7 @@ const Dashboard = () => {
                 <div className="inline-flex items-center gap-2 rounded-full border border-violet-500/20 bg-violet-500/5 px-4 py-2">
                     <span className="h-2 w-2 rounded-full bg-violet-400"></span>
                     <span className="text-sm text-slate-300">
-                        {videos.length} tracks available
+                        {loading ? "Loading tracks…" : `${videos.length} tracks available`}
                     </span>
                 </div>
                 <header className="space-y-4">
@@ -52,19 +56,26 @@ const Dashboard = () => {
                             Searchbar coming soon.
                         </p>
                     </div>
-                    {/* Disabled SearchBar for now, as the search functionality is not yet implemented. */}
                 </header>
                 <section className="grid gap-6 sm:grid-cols-2 xl:grid-cols-3">
-                    {videos.map((video) => (
-                        <VideoCard
-                            key={video.id}
-                            url={video.url}
-                            title={video.title}
-                            description={video.description}
-                            date_published={video.date_published}
-                            id={video.id}
-                        />
-                    ))}
+                    {error ? (
+                        <p className="col-span-full text-center text-sm text-red-400">{error}</p>
+                    ) : loading ? (
+                        <p className="col-span-full text-center text-sm text-slate-400">Loading…</p>
+                    ) : videos.length === 0 ? (
+                        <p className="col-span-full text-center text-sm text-slate-400">No tracks found.</p>
+                    ) : (
+                        videos.map((video) => (
+                            <VideoCard
+                                key={video.id}
+                                url={video.url}
+                                title={video.title}
+                                description={video.description}
+                                date_published={video.date_published}
+                                id={video.id}
+                            />
+                        ))
+                    )}
                 </section>
             </div>
         </main>
