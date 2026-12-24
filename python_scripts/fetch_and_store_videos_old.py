@@ -1,3 +1,7 @@
+# DEPRECATED:This is the old version of the script that aims to fetch data from 
+# the YouTube API and store the metadata in the JSON file for the frontend to 
+# access. The new version of the script is fetch_and_store_videos.py which is 
+# more robust and has better error handling and logging.
 import json
 import os
 import boto3
