@@ -1,3 +1,8 @@
+# This is the new version of the script that aims to fetch data from the YouTube
+# API and store the metadata in the JSON file for the frontend to access. The 
+# new version of the script is fetch_and_store_videos.py which is more robust 
+# and has better error handling and logging.
+
 import json
 import logging
 import os
@@ -8,6 +13,10 @@ import unicodedata
 import boto3
 from googleapiclient.discovery import build
 from googleapiclient.errors import HttpError
+
+# NOTE: all code is not executed in a method since Lambda does not support the
+# main method. The code is executed in the global scope and the lambda_handler 
+# is the entry point for the Lambda function.
 
 s3 = boto3.client("s3")
 logger = logging.getLogger(__name__)
@@ -20,6 +29,9 @@ TRANSIENT_HTTP_STATUS_CODES = {429, 500, 502, 503, 504}
 
 
 def _log(event, **fields):
+    """ Logs events to Amazon CloudWatch logs. There are additional details 
+    for the events that serve as debugging information. The fields are logged 
+    in a key=value format."""
     details = " ".join(
         f"{key}={str(value).replace(' ', '_')}"
         for key, value in fields.items()
@@ -29,6 +41,7 @@ def _log(event, **fields):
 
 
 def _required_env(name):
+    """Utility method signifying that an environment variable is required."""
     value = os.getenv(name, "").strip()
     if not value:
         raise RuntimeError(f"Required environment variable is missing: {name}")
@@ -36,6 +49,7 @@ def _required_env(name):
 
 
 def _retry_attempts():
+    """Returns the number of retry attempts for YouTube API requests."""
     try:
         return max(1, int(os.getenv("YOUTUBE_RETRY_ATTEMPTS", DEFAULT_RETRY_ATTEMPTS)))
     except ValueError as error:
@@ -57,7 +71,10 @@ def _execute_with_retries(request, operation, attempts):
                     status,
                 )
                 raise
-
+            
+            # delay is introduced as exponential backoff to keep AWS
+            # Lambda's retry limit in mind. The maximum delay is capped at 
+            # 8 seconds to avoid long waits.
             delay = min(2 ** (attempt - 1), 8)
             _log(
                 "youtube_request_retry",
@@ -74,12 +91,18 @@ def _normalize_title(value):
         return ""
 
     normalized = unicodedata.normalize("NFKC", value).casefold()
+    # strip zero-width chars inserted by some YouTube editors
     normalized = re.sub(r"[\u200b\u200c\u200d\ufeff]", "", normalized)
     normalized = re.sub(r"[^\w]+", " ", normalized, flags=re.UNICODE)
     return " ".join(normalized.split())
 
 
 def _title_keywords():
+    """Returns a tuple for video titles in order to filter videos. They are 
+    designed to be case-insensitive and ignore whitespace and punctuation. 
+    The keywords are read from the environment variable TITLE_KEYWORDS, 
+    which is a comma-separated list of keywords. If TITLE_KEYWORDS is not set, 
+    the default keywords are used."""
     configured = os.getenv("TITLE_KEYWORDS", "")
     values = configured.split(",") if configured else DEFAULT_TITLE_KEYWORDS
     keywords = tuple(
@@ -93,6 +116,7 @@ def _title_keywords():
 
 
 def get_channel_details(youtube, channel_id):
+    """Utility function to retrieve a YouTube channel's details"""
     request = youtube.channels().list(
         part="contentDetails",
         id=channel_id,
@@ -152,6 +176,7 @@ def filter_videos(videos, keywords=None):
     return [
         video
         for video in videos
+        # Spaces added so "karaoke" doesn't match "karaoke-remix" as a prefix/suffix
         if any(
             f" {keyword} " in f" {_normalize_title(video.get('title'))} "
             for keyword in keywords
@@ -159,6 +184,10 @@ def filter_videos(videos, keywords=None):
     ]
 
 def transform_videos(video_result):
+    """Transforms the raw video result from the YouTube API into a list of 
+    dictionaries. Only videos with valid video IDs and titles are included. 
+    Logging is performed to indicate how many videos were transformed and how 
+    many were skipped due to missing or invalid data."""
     videos = []
     skipped = 0
 
@@ -202,6 +231,8 @@ def transform_videos(video_result):
 
 
 def upload_to_s3(videos, name):
+    """Method to add the uploaded files to the data S3 bucket. The videos are 
+    stored in JSON format with a cache control of 5 minutes."""
     bucket_name = _required_env("S3_BUCKET_NAME")
 
     s3.put_object(
@@ -222,6 +253,9 @@ def _minimum_valid_videos():
 
 
 def lambda_handler(event, context):
+    """Main handler function for AWS Lambda. It fetches videos from a specified
+    YouTube channel, filters them based on title keywords, and uploads both the
+    complete and filtered lists to an S3 bucket."""
     started_at = time.monotonic()
     request_id = getattr(context, "aws_request_id", None)
     bucket_name = _required_env("S3_BUCKET_NAME")
@@ -249,7 +283,8 @@ def lambda_handler(event, context):
         raise RuntimeError(
             "No channel information returned."
         )
-
+    # We use the retrieved channel ID to make the playlist request more
+    # efficient. 
     playlist_id = (
         items[0]
         .get("contentDetails", {})
