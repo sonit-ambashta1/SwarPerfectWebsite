@@ -1,10 +1,10 @@
-# This is the new version of the script that aims to fetch data from the YouTube
+# This is a script that aims to fetch data from the YouTube
 # API and store the metadata in the JSON file for the frontend to access. The 
 # new version of the script is fetch_and_store_videos.py which is more robust 
 # and has better error handling and logging.
 
 # NOTE: the main method is not used since Lambda does not support the
-# "if __name__ == "__main__":" construct. The code is executed in the global scope and the lambda_handler 
+# "__main__" construct. The code is executed in the global scope and the lambda_handler 
 # is the entry point for the Lambda function.
 
 import json
@@ -57,6 +57,7 @@ def _retry_attempts():
 
 
 def _execute_with_retries(request, operation, attempts):
+    """ PLACEHOLDER DOCSTRING """
     for attempt in range(1, attempts + 1):
         try:
             return request.execute()
@@ -125,6 +126,9 @@ def get_channel_details(youtube, channel_id):
 
 
 def get_playlist_videos(youtube, playlist_id):
+    """Retrieves all videos from a YouTube playlist. The function makes sure
+    that pagination is handled correctly by checking for repeated page tokens
+    and loading all the videos into a single list for JSON processing."""
     items = []
     page_token = None
     seen_page_tokens = set()
@@ -246,9 +250,8 @@ def upload_to_s3(videos, name):
 
 
 def _minimum_valid_videos():
-    """ This method ensures to check the minimum number of valid videos required
-    for processing. This decision is there to ensure the script does not process
-    an empty or insufficient number of videos."""
+    """ This method returns the minimum number of videos required to be fetched
+    from the YouTube API."""
     try:
         return max(1, int(os.getenv("MINIMUM_VALID_VIDEOS", "1")))
     except ValueError as error:
@@ -287,7 +290,7 @@ def lambda_handler(event, context):
             "No channel information returned."
         )
     # We use the retrieved channel ID to make the playlist request more
-    # efficient. 
+    # efficient.
     playlist_id = (
         items[0]
         .get("contentDetails", {})
