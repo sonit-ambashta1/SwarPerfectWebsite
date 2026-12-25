@@ -191,6 +191,7 @@ def filter_videos(videos, keywords=None):
         )
     ]
 
+
 def transform_videos(video_result):
     """Transforms the raw video result from the YouTube API into a list of 
     dictionaries. Only videos with valid video IDs and titles are included. 
@@ -240,7 +241,7 @@ def transform_videos(video_result):
 
 def upload_to_s3(videos, name):
     """Serializes videos to JSON and writes them to the S3 bucket.
-Sets a 5-minute cache-control header on the object."""
+    Sets a 5-minute cache-control header on the object."""
     bucket_name = _required_env("S3_BUCKET_NAME")
 
     s3.put_object(
