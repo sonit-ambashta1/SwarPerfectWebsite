@@ -1,7 +1,6 @@
-# This is a script that aims to fetch data from the YouTube
-# API and store the metadata in the JSON file for the frontend to access. The 
-# new version of the script is fetch_and_store_videos.py which is more robust 
-# and has better error handling and logging.
+# AWS Lambda handler that fetches video metadata from the YouTube API
+# and writes it as JSON to S3 for the frontend to consume.
+# For a lightweight local version, see fetch_and_store_videos_local.py.
 
 # NOTE: the main method is not used since Lambda does not support the
 # "__main__" construct. The code is executed in the global scope and the lambda_handler 
@@ -57,7 +56,9 @@ def _retry_attempts():
 
 
 def _execute_with_retries(request, operation, attempts):
-    """ PLACEHOLDER DOCSTRING """
+    """Executes a YouTube API request, retrying on transient HTTP errors.
+    Raises the original HttpError immediately on non-retryable status codes
+    or once all attempts are exhausted."""
     for attempt in range(1, attempts + 1):
         try:
             return request.execute()
@@ -176,6 +177,9 @@ def get_playlist_videos(youtube, playlist_id):
 
 
 def filter_videos(videos, keywords=None):
+    """Returns the subset of videos whose normalized title contains at least
+    one keyword as a whole word (space-padded to prevent prefix/suffix matches).
+    """
     keywords = keywords or _title_keywords()
     return [
         video
@@ -235,8 +239,8 @@ def transform_videos(video_result):
 
 
 def upload_to_s3(videos, name):
-    """Method to add the uploaded files to the data S3 bucket. The videos are 
-    stored in JSON format with a cache control of 5 minutes."""
+    """Serializes videos to JSON and writes them to the S3 bucket.
+Sets a 5-minute cache-control header on the object."""
     bucket_name = _required_env("S3_BUCKET_NAME")
 
     s3.put_object(
@@ -289,8 +293,8 @@ def lambda_handler(event, context):
         raise RuntimeError(
             "No channel information returned."
         )
-    # We use the retrieved channel ID to make the playlist request more
-    # efficient.
+    # Extract the uploads playlist ID from the channel response; this is
+    # more efficient than listing all channel videos directly.
     playlist_id = (
         items[0]
         .get("contentDetails", {})

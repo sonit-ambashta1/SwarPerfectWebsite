@@ -1,6 +1,7 @@
-# This is the file in which one can try out the functionality of the YouTube API
-# and store results in a JSON file. This is a local version of the script that 
-# can be run.
+# Local dev script for exploring YouTube API responses. Fetches only the
+# first 50 results (no pagination) and writes raw JSON files for inspection.
+# No keyword filtering is applied. For the full Lambda version, see 
+# fetch_and_store_videos.py.
 
 import json
 import os
