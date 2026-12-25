@@ -3,6 +3,10 @@
 # new version of the script is fetch_and_store_videos.py which is more robust 
 # and has better error handling and logging.
 
+# NOTE: the main method is not used since Lambda does not support the
+# "if __name__ == "__main__":" construct. The code is executed in the global scope and the lambda_handler 
+# is the entry point for the Lambda function.
+
 import json
 import logging
 import os
@@ -13,10 +17,6 @@ import unicodedata
 import boto3
 from googleapiclient.discovery import build
 from googleapiclient.errors import HttpError
-
-# NOTE: all code is not executed in a method since Lambda does not support the
-# main method. The code is executed in the global scope and the lambda_handler 
-# is the entry point for the Lambda function.
 
 s3 = boto3.client("s3")
 logger = logging.getLogger(__name__)
@@ -246,6 +246,9 @@ def upload_to_s3(videos, name):
 
 
 def _minimum_valid_videos():
+    """ This method ensures to check the minimum number of valid videos required
+    for processing. This decision is there to ensure the script does not process
+    an empty or insufficient number of videos."""
     try:
         return max(1, int(os.getenv("MINIMUM_VALID_VIDEOS", "1")))
     except ValueError as error:
