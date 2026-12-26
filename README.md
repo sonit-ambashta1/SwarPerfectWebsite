@@ -22,3 +22,9 @@ The Lambda logs structured `event=...` records to CloudWatch Logs, including req
 The function fails before publishing when configuration, YouTube retrieval, transformation, or validation fails. It writes the two existing S3 keys only after a complete valid catalog is prepared. Because the keys are written in two S3 operations, a failure between those operations can still leave the two objects from different runs; use versioned objects and a manifest if atomic publication becomes necessary.
 
 Keep API keys out of source control and deployment artifacts. Store them in Lambda environment configuration or a managed secret, and restrict the key to the required API and application where possible.
+
+## Software Development Lifecycle
+For this project, the initial version was developed using the
+prototype method for quick development.
+
+As this site expands, more bugs can be introduced as more features exist within the app. I decided to go with an Agile Scrum with XP principles added (especially test-driven-development and pair programming through Agentic AI)
